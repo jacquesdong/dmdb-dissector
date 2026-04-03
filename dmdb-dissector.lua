@@ -111,8 +111,11 @@ function dmdb.dissector(buffer, pinfo, tree)
             parse_execute_request(buffer, offset, subtree, remaining)
         elseif sub_type == 0x00b1 then
             parse_result_set(buffer, offset, subtree, remaining)
-        elseif sub_type == 0x0003 then
-            parse_execute(buffer, offset, subtree, remaining)
+        elseif sub_type == 0x0003 or sub_type == 0x0005 then
+            local sql = parse_execute(buffer, offset, subtree, remaining)
+            if sql then
+                pinfo.cols.info = sub_type_str .. ": " .. sql:sub(1, 50)
+            end
         end
     end
 end
@@ -204,21 +207,39 @@ end
 
 function parse_execute(buffer, offset, tree, remaining)
     local subtree = tree:add("Execute Data")
+    local sql_cmd = nil
     
-    if remaining >= 4 then
-        local flag = buffer(offset, 4):le_uint()
-        subtree:add(f.flags, buffer(offset, 4))
-        offset = offset + 4
-        remaining = remaining - 4
+    -- 扫描整个数据区域查找SQL语句
+    local data = buffer(offset, remaining):raw()
+    local sql_start = nil
+    
+    -- 查找常见的SQL关键字
+    local keywords = {"SELECT", "INSERT", "UPDATE", "DELETE", "WITH", "ALTER", "CREATE", "DROP"}
+    for _, kw in ipairs(keywords) do
+        local pos = data:find(kw)
+        if pos then
+            sql_start = pos
+            break
+        end
+    end
+    
+    if sql_start then
+        -- 找到SQL语句，查找结束位置（null字节）
+        local sql_end = sql_start
+        while sql_end <= remaining and data:byte(sql_end) ~= 0 do
+            sql_end = sql_end + 1
+        end
         
-        if remaining >= 4 then
-            local sql_len = buffer(offset, 4):le_uint()
-            if sql_len > 0 and sql_len < 10000 and remaining >= 4 + sql_len then
-                local sql = buffer(offset + 4, sql_len):string()
-                subtree:add(f.sql_text, buffer(offset, sql_len + 4))
+        if sql_end > sql_start then
+            local sql_len = sql_end - sql_start
+            if sql_len > 0 and sql_len < 10000 then
+                sql_cmd = buffer(offset + sql_start - 1, sql_len):string()
+                subtree:add(f.sql_text, buffer(offset + sql_start - 1, sql_len))
             end
         end
     end
+    
+    return sql_cmd
 end
 
 function parse_result_set(buffer, offset, tree, remaining)
