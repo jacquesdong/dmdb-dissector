@@ -1,35 +1,35 @@
-local dm = Proto("dm", "Dameng Database Protocol")
+local dmdb = Proto("dmdb", "Dameng Database Protocol")
 
 local f = {
-    packet_length = ProtoField.uint32("dm.packet_length", "Packet Length", base.DEC),
-    packet_header = ProtoField.uint32("dm.packet_header", "Packet Header", base.HEX),
-    msg_type = ProtoField.uint32("dm.msg_type", "Message Type", base.DEC),
-    total_length = ProtoField.uint32("dm.total_length", "Total Length", base.DEC),
-    packet_number = ProtoField.uint8("dm.packet_number", "Packet Number", base.DEC),
-    flags = ProtoField.uint8("dm.flags", "Flags", base.HEX),
-    sub_type = ProtoField.uint16("dm.sub_type", "Sub Type", base.HEX),
-    username = ProtoField.string("dm.username", "Username"),
-    password = ProtoField.bytes("dm.password", "Password/Token"),
-    client_ip = ProtoField.string("dm.client_ip", "Client IP"),
-    client_version = ProtoField.string("dm.client_version", "Client Version"),
-    server_version = ProtoField.string("dm.server_version", "Server Version"),
-    server_name = ProtoField.string("dm.server_name", "Server Name"),
-    db_name = ProtoField.string("dm.db_name", "Database Name"),
-    server_ip = ProtoField.string("dm.server_ip", "Server IP"),
-    timestamp = ProtoField.string("dm.timestamp", "Server Timestamp"),
-    session_id = ProtoField.string("dm.session_id", "Session ID"),
-    os_user = ProtoField.string("dm.os_user", "OS User"),
-    os_name = ProtoField.string("dm.os_name", "OS Name"),
-    sql_text = ProtoField.string("dm.sql_text", "SQL Text"),
-    result_code = ProtoField.uint32("dm.result_code", "Result Code", base.DEC),
-    column_count = ProtoField.uint32("dm.column_count", "Column Count", base.DEC),
-    column_name = ProtoField.string("dm.column_name", "Column Name"),
-    column_type = ProtoField.string("dm.column_type", "Column Type"),
-    table_name = ProtoField.string("dm.table_name", "Table Name"),
-    client_build = ProtoField.uint32("dm.client_build", "Client Build", base.DEC),
+    packet_length = ProtoField.uint32("dmdb.packet_length", "Packet Length", base.DEC),
+    packet_header = ProtoField.uint32("dmdb.packet_header", "Packet Header", base.HEX),
+    msg_type = ProtoField.uint32("dmdb.msg_type", "Message Type", base.DEC),
+    total_length = ProtoField.uint32("dmdb.total_length", "Total Length", base.DEC),
+    packet_number = ProtoField.uint8("dmdb.packet_number", "Packet Number", base.DEC),
+    flags = ProtoField.uint8("dmdb.flags", "Flags", base.HEX),
+    sub_type = ProtoField.uint16("dmdb.sub_type", "Sub Type", base.HEX),
+    username = ProtoField.string("dmdb.username", "Username"),
+    password = ProtoField.bytes("dmdb.password", "Password/Token"),
+    client_ip = ProtoField.string("dmdb.client_ip", "Client IP"),
+    client_version = ProtoField.string("dmdb.client_version", "Client Version"),
+    server_version = ProtoField.string("dmdb.server_version", "Server Version"),
+    server_name = ProtoField.string("dmdb.server_name", "Server Name"),
+    db_name = ProtoField.string("dmdb.db_name", "Database Name"),
+    server_ip = ProtoField.string("dmdb.server_ip", "Server IP"),
+    timestamp = ProtoField.string("dmdb.timestamp", "Server Timestamp"),
+    session_id = ProtoField.string("dmdb.session_id", "Session ID"),
+    os_user = ProtoField.string("dmdb.os_user", "OS User"),
+    os_name = ProtoField.string("dmdb.os_name", "OS Name"),
+    sql_text = ProtoField.string("dmdb.sql_text", "SQL Text"),
+    result_code = ProtoField.uint32("dmdb.result_code", "Result Code", base.DEC),
+    column_count = ProtoField.uint32("dmdb.column_count", "Column Count", base.DEC),
+    column_name = ProtoField.string("dmdb.column_name", "Column Name"),
+    column_type = ProtoField.string("dmdb.column_type", "Column Type"),
+    table_name = ProtoField.string("dmdb.table_name", "Table Name"),
+    client_build = ProtoField.uint32("dmdb.client_build", "Client Build", base.DEC),
 }
 
-dm.fields = f
+dmdb.fields = f
 
 local data_dis = Dissector.get("data")
 
@@ -44,7 +44,7 @@ local msg_types = {
     [7] = "Free",
 }
 
-function dm.dissector(buffer, pinfo, tree)
+function dmdb.dissector(buffer, pinfo, tree)
     local packet_len = buffer:len()
     if packet_len < 8 then
         return data_dis:call(buffer, pinfo, tree)
@@ -52,7 +52,7 @@ function dm.dissector(buffer, pinfo, tree)
 
     pinfo.cols.protocol = "DMDB"
 
-    local subtree = tree:add(dm, buffer(), "Dameng Database Protocol")
+    local subtree = tree:add(dmdb, buffer(), "Dameng Database Protocol")
 
     local p_header = buffer(0, 4):uint()
     local p_total_len = buffer(4, 4):uint()
@@ -252,4 +252,4 @@ function parse_result_set(buffer, offset, tree, remaining)
 end
 
 local tcp_port = DissectorTable.get("tcp.port")
-tcp_port:add(5236, dm)
+tcp_port:add(5236, dmdb)
