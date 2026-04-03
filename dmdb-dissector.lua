@@ -7,7 +7,7 @@ local f = {
     total_length = ProtoField.uint32("dmdb.total_length", "Total Length", base.DEC),
     packet_number = ProtoField.uint8("dmdb.packet_number", "Packet Number", base.DEC),
     flags = ProtoField.uint8("dmdb.flags", "Flags", base.HEX),
-    sub_type = ProtoField.uint16("dmdb.sub_type", "Sub Type", base.HEX),
+    sub_type = ProtoField.uint32("dmdb.sub_type", "Sub Type", base.HEX),
     username = ProtoField.string("dmdb.username", "Username"),
     password = ProtoField.bytes("dmdb.password", "Password/Token"),
     client_ip = ProtoField.string("dmdb.client_ip", "Client IP"),
@@ -50,29 +50,32 @@ function dmdb.dissector(buffer, pinfo, tree)
         return data_dis:call(buffer, pinfo, tree)
     end
 
-    pinfo.cols.protocol = "DMDB"
-
     local subtree = tree:add(dmdb, buffer(), "Dameng Database Protocol")
 
     local p_header = buffer(0, 4):uint()
-    local p_total_len = buffer(4, 4):uint()
+    local p_sub_type = buffer(4, 4):le_uint()
 
-    if p_header ~= 0 or p_total_len > 1000000 then
+    if p_header ~= 0 then
         return data_dis:call(buffer, pinfo, tree)
     end
 
+    pinfo.cols.protocol = "DMDB"
+    
     local offset = 8
     local remaining = packet_len - 8
 
     subtree:add(f.packet_length, buffer(0, 4))
     subtree:add(f.packet_header, buffer(4, 4))
 
-    if remaining >= 16 then
+    if remaining >= 12 then
         local msg_type = buffer(offset, 4):le_uint()
         local total_len = buffer(offset + 4, 4):le_uint()
         local pkt_num = buffer(offset + 8, 1):uint()
-        local flags = buffer(offset + 9, 1):uint()
-        local sub_type = buffer(offset + 10, 2):le_uint()
+        local flags = 0
+        if remaining >= 13 then
+            flags = buffer(offset + 9, 1):uint()
+        end
+        local sub_type = p_sub_type & 0xFFFF
 
         local msg_type_str = msg_types[msg_type] or string.format("Unknown (%d)", msg_type)
         
@@ -95,7 +98,7 @@ function dmdb.dissector(buffer, pinfo, tree)
         subtree:add(f.total_length, buffer(offset + 4, 4))
         subtree:add(f.packet_number, buffer(offset + 8, 1))
         subtree:add(f.flags, buffer(offset + 9, 1))
-        subtree:add(f.sub_type, buffer(offset + 10, 2)):append_text(" (" .. sub_type_str .. ")")
+        subtree:add(f.sub_type, buffer(4, 4)):append_text(" (" .. sub_type_str .. ")")
 
         offset = offset + 16
         remaining = remaining - 16
